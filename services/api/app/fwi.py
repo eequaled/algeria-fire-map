@@ -9,9 +9,13 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-# Day-length factors by month (northern hemisphere).
-_DMC_LE = [6.5, 7.5, 9.0, 12.8, 13.9, 13.9, 12.4, 10.9, 9.4, 8.0, 7.0, 6.0]
-_DC_LF = [-1.6, -1.6, -1.6, 0.9, 3.8, 5.8, 6.4, 5.0, 2.4, 0.4, -1.6, -1.6]
+# Standard northern-hemisphere day-length factors. DMC uses the lower-
+# latitude table between 10°N and 30°N instead of treating the Sahara like
+# 46°N Canada. DC's published northern table applies above 20°N; the tiny
+# Algerian area just below that boundary uses the equatorial constant.
+_DMC_LE_NORTH = [6.5, 7.5, 9.0, 12.8, 13.9, 13.9, 12.4, 10.9, 9.4, 8.0, 7.0, 6.0]
+_DMC_LE_LOW_LAT = [7.9, 8.4, 8.9, 9.5, 9.9, 10.2, 10.1, 9.7, 9.1, 8.6, 8.1, 7.8]
+_DC_LF_NORTH = [-1.6, -1.6, -1.6, 0.9, 3.8, 5.8, 6.4, 5.0, 2.4, 0.4, -1.6, -1.6]
 
 
 @dataclass
@@ -21,6 +25,7 @@ class DayWeather:
     wind: float  # km/h
     rain: float  # mm (24 h)
     month: int  # 1-12
+    lat: float = 35.0  # decimal degrees north
 
 
 def _ffmc(ffmc0: float, w: DayWeather) -> float:
@@ -55,7 +60,8 @@ def _ffmc(ffmc0: float, w: DayWeather) -> float:
 
 def _dmc(dmc0: float, w: DayWeather) -> float:
     t = max(w.temp, -1.1)
-    le = _DMC_LE[w.month - 1]
+    le_factors = _DMC_LE_NORTH if w.lat >= 30.0 else _DMC_LE_LOW_LAT
+    le = le_factors[w.month - 1]
     rk = 1.894 * (t + 1.1) * (100.0 - w.rh) * le * 1e-6
     if w.rain > 1.5:
         re = 0.92 * w.rain - 1.27
@@ -74,7 +80,7 @@ def _dmc(dmc0: float, w: DayWeather) -> float:
 
 def _dc(dc0: float, w: DayWeather) -> float:
     t = max(w.temp, -2.8)
-    lf = _DC_LF[w.month - 1]
+    lf = _DC_LF_NORTH[w.month - 1] if w.lat >= 20.0 else 1.4
     pe = max((0.36 * (t + 2.8) + lf) / 2.0, 0.0)
     if w.rain > 2.8:
         rd = 0.83 * w.rain - 1.27
