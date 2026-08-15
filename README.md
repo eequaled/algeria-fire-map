@@ -33,7 +33,7 @@ An interactive national map that shows where Algeria is burning, right now — a
 - **Fire detail** — tap any fire for power (MW), confidence, detection time (Algeria local), satellite, and the **place** (town · wilaya · daïra) via reverse geocoding.
 - **Timeline replay** — scrub or play back the last 5 days and watch fires appear and spread, with an activity histogram.
 - **Most-affected wilayas** — live ranking; tap to fly there.
-- **Fire-risk (FWI)** — per-wilaya fire-danger from the Fire Weather Index, computed from live Open-Meteo weather (the same index EFFIS uses).
+- **Fire conditions** — switch between weather-only Canadian FWI and fuel-aware wildfire potential, combining Open-Meteo noon weather with Sentinel-2 land cover so bare desert is not ranked like forest.
 - **Map styles** — Dark, Satellite (Esri), Light. Algeria's border is highlighted and neighbours are dimmed to keep focus on the country.
 - **Bilingual labels** (Arabic / French), **mobile-first UX** (bottom sheet + thumb-zone controls), and multilingual SEO.
 
@@ -54,7 +54,7 @@ NASA FIRMS ─┐                          Open-Meteo
 
 - **Frontend** — Next.js (App Router, TypeScript) + MapLibre GL JS, deployed on **Vercel**. Stateless: holds no secrets, calls the API over HTTPS. Tuned for SEO (SSG, Open Graph, sitemap, JSON-LD, Arabic/French/English).
 - **Backend** — a single **FastAPI** service on **Railway** owning all endpoints, secrets, ingestion, and the FWI computation, behind a **Redis** cache.
-- **Data** — [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/) (fires), [Open-Meteo](https://open-meteo.com/) (weather / FWI), [OpenStreetMap](https://www.openstreetmap.org/) + [Esri](https://www.esri.com/) (basemaps), [GeoAlgeria](https://www.geoalgeria.com/) (wilaya names).
+- **Data** — [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/) (fires), [Open-Meteo](https://open-meteo.com/) (noon weather), Esri/Impact Observatory Sentinel-2 land cover (fuel availability), [OpenStreetMap](https://www.openstreetmap.org/) + [Esri](https://www.esri.com/) (basemaps), [GeoAlgeria](https://www.geoalgeria.com/) (wilaya names).
 
 ## Repo layout
 
@@ -93,7 +93,7 @@ npm install && npm run dev        # → http://localhost:3000
 |---|---|
 | `GET /fires?days=1..5` | Active-fire detections (GeoJSON) for northern Algeria |
 | `GET /place?lat=&lng=` | Reverse-geocoded place (town · wilaya) for a fire |
-| `GET /risk` | Per-wilaya Fire Weather Index + danger class |
+| `GET /risk` | Per-wilaya weather-only FWI + fuel-aware potential + 3-day outlook |
 | `GET /health` | Service status |
 
 ## Roadmap

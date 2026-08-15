@@ -14,6 +14,7 @@ import asyncio
 import json
 import math
 from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
 
@@ -29,6 +30,7 @@ FUEL_TTL = 30 * 24 * 3600
 RADIUS_METRES = 25_000
 SAMPLE_PIXEL_METRES = 500
 LAND_COVER_YEAR = 2025
+STATIC_PROFILES_PATH = Path(__file__).with_name("fuel_profiles.json")
 
 # Impact Observatory / Esri Sentinel-2 10 m Land Cover classes. Rangeland
 # includes grass and shrub but can be sparse, so it receives a conservative
@@ -129,6 +131,14 @@ async def fetch_fuel_profiles() -> dict[int, dict]:
     A failed upstream lookup is omitted. Callers must preserve raw FWI and mark
     fuel-adjusted output unavailable rather than inventing a fuel value.
     """
+    if STATIC_PROFILES_PATH.exists():
+        try:
+            payload = json.loads(STATIC_PROFILES_PATH.read_text(encoding="utf-8"))
+            stored = payload.get("profiles", payload)
+            return {int(code): profile for code, profile in stored.items()}
+        except (OSError, ValueError, TypeError):
+            pass
+
     cache = get_cache()
     cached = await cache.get(FUEL_CACHE_KEY)
     if cached:

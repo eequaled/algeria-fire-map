@@ -18,7 +18,7 @@ NASA FIRMS ─┐                         Open-Meteo
 ```
 - **Frontend** `apps/web` — Next.js (App Router, TS) + MapLibre GL JS. Stateless (no secrets), calls the API via `NEXT_PUBLIC_API_URL`. English + Arabic (RTL).
 - **Backend** `services/api` — one FastAPI service on Railway + Railway Redis. Owns ingestion, geospatial, FWI, secrets.
-- **Data** — NASA FIRMS (fires), Open-Meteo (weather/FWI), OpenStreetMap/OpenFreeMap + Esri (basemaps), GeoAlgeria (wilaya names).
+- **Data** — NASA FIRMS (fires), Open-Meteo (local-noon weather/FWI), Esri/Impact Observatory Sentinel-2 land cover (fuel availability), OpenStreetMap/OpenFreeMap + Esri (basemaps), GeoAlgeria (wilaya names).
 
 ## Repo layout
 ```
@@ -49,7 +49,7 @@ npm run build                          # always run before deploying
 - **FIRMS Area API caps day-range at 5** — `days=6+` returns empty. `/fires` and the frontend clamp to 5.
 - **Fires are clipped to Algeria's border polygon** (shapely, `services/api/app/algeria_border.json`) so neighbouring-country fires (e.g. Tunisian) don't get counted toward border wilayas like Souk Ahras.
 - **Arabic labels need `setRTLTextPlugin`** (set once in `FireMap.tsx`) or they render disconnected/reversed.
-- **Redis cache keys are versioned** when output changes: `fires:v2:days=N`, `risk:all:v3`. Bump to force fresh data after logic changes.
+- **Redis cache keys are versioned** when output changes: `fires:v2:days=N`, `risk:all:v4`, `fuel:sentinel2:2025:25km:v1`. Bump to force fresh data after logic changes.
 - **`setStyle` uses `{ diff: false }`** so custom overlays re-add on basemap switch.
 - Confirmed fires = `confidence == high && frp >= 15`. AOI bbox = `-8.7,32.0,12.0,37.1` (then polygon-clipped).
 
@@ -60,7 +60,7 @@ npm run build                          # always run before deploying
 - i18n: add strings to `messages/{en,ar}.json`, use `useTranslations()`/`useLocale()`, logical CSS props (`insetInlineStart/End`) for RTL.
 
 ## What's built
-Live fire map (dark/satellite/light, Algeria border + dimmed neighbours, bilingual labels) · confirmed-only filter w/ explainer · fire detail + reverse-geocoded place · Live(anchored to freshest data)/24h/48h · Latest fires · Most-affected wilayas · 5-day Replay timeline · **FWI fire-risk layer + 3-day forecast** · mobile bottom-sheet UX · SEO/OG/favicon/manifest · **English + Arabic (RTL, incl. wilaya labels)** · GitHub/author credit.
+Live fire map (dark/satellite/light, Algeria border + dimmed neighbours, bilingual labels) · confirmed-only filter w/ explainer · fire detail + reverse-geocoded place · Live(anchored to freshest data)/24h/48h · Latest fires · Most-affected wilayas · 5-day Replay timeline · **weather-only FWI + fuel-aware potential + 3-day forecast** · mobile bottom-sheet UX · SEO/OG/favicon/manifest · **English + Arabic (RTL, incl. wilaya labels)** · GitHub/author credit.
 
 ## What's next — Persistence milestone (blocked on accounts)
 Needs the user to provide: **Supabase** `DATABASE_URL` (Postgres+PostGIS) and **Cloudflare R2** keys (`R2_ACCOUNT_ID/ACCESS_KEY_ID/SECRET_ACCESS_KEY`, bucket `algeria-fire-map`). Then build:
