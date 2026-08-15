@@ -120,6 +120,16 @@ class FuelTests(unittest.TestCase):
         potential = fuel_adjusted_fwi(30, profile)
         self.assertGreater(potential["value"], 20)
 
+    def test_sea_does_not_dilute_coastal_land(self) -> None:
+        inland = [0] * 12
+        inland[2] = 5_000
+        coastal = inland.copy()
+        coastal[1] = 5_000
+        self.assertEqual(
+            _profile_from_histogram(inland)["fuel_factor"],
+            _profile_from_histogram(coastal)["fuel_factor"],
+        )
+
     def test_missing_profile_does_not_invent_potential(self) -> None:
         self.assertEqual(
             fuel_adjusted_fwi(50, None),

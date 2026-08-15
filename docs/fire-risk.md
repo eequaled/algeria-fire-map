@@ -30,8 +30,9 @@ fuel-aware potential = raw FWI × fuel availability factor
 The factor is estimated over a 25 km neighbourhood around the same wilaya reference
 point. The runtime source is the latest complete annual Esri/Impact Observatory
 Sentinel-2 10 m Land Cover layer. Trees receive the highest fuel weight; crops and
-rangeland receive conservative partial weights; built-up land and water receive zero;
-bare land receives 0.02 rather than an absolute zero.
+rangeland receive conservative partial weights; built-up land receives zero; bare land
+receives 0.02 rather than an absolute zero. Water, snow, and cloud are masked from the
+terrestrial denominator so the sea does not artificially lower coastal wilayas.
 
 Land-cover profiles are cached for 30 days. A reproducible ESA WorldCover profile
 builder is also available at `scripts/build_fuel_profiles.py`; if its generated

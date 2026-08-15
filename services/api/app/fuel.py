@@ -78,13 +78,17 @@ def _availability_class(factor: float) -> str:
 
 def _profile_from_histogram(counts: list[int | float]) -> dict | None:
     # ArcGIS bins are centred on integer classes: counts[class_id].
-    valid_total = sum(counts[cls] for cls in CLASS_NAMES if cls != 10 and cls < len(counts))
+    # Water/snow/cloud are outside the terrestrial fuel bed and should be
+    # masked, not allowed to dilute coastal wilayas merely because the 25 km
+    # sampling square includes sea.
+    masked_classes = {1, 9, 10}
+    valid_total = sum(counts[cls] for cls in CLASS_NAMES if cls not in masked_classes and cls < len(counts))
     if valid_total <= 0:
         return None
     fractions = {
         CLASS_NAMES[cls]: round(float(counts[cls]) / valid_total, 4)
         for cls in CLASS_NAMES
-        if cls != 10 and cls < len(counts) and counts[cls]
+        if cls not in masked_classes and cls < len(counts) and counts[cls]
     }
     factor = sum(float(counts[cls]) * weight for cls, weight in FUEL_WEIGHTS.items() if cls < len(counts)) / valid_total
     factor = max(0.0, min(1.0, factor))
