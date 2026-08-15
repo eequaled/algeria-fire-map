@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import math
 import unittest
+from unittest.mock import AsyncMock, patch
 
 from app.fuel import _profile_from_histogram, fuel_adjusted_fwi
 from app.fwi import DayWeather, compute_fwi, danger_class
@@ -58,6 +60,39 @@ class WeatherTests(unittest.TestCase):
             "precipitation": [0],
         }
         self.assertEqual(_daily_noon(hourly)["time"], [])
+
+
+class RiskEndpointTests(unittest.IsolatedAsyncioTestCase):
+    async def test_returns_weather_and_fuel_adjusted_outlooks(self) -> None:
+        from app.routers.risk import get_risk
+
+        weather = [{
+            "code": 50,
+            "name": "Bordj Badji Mokhtar",
+            "lat": 21.32889,
+            "lng": 0.95417,
+            "time": [f"2026-06-{day:02d}" for day in range(1, 31)],
+            "temp": [38] * 30,
+            "rh": [12] * 30,
+            "wind": [25] * 30,
+            "rain": [0] * 30,
+        }]
+        profile = {"fuel_factor": 0.02, "fuel_class": "very-low", "samples": 10000, "land_cover": {"bare": 0.98}}
+        cache = AsyncMock()
+        cache.get.return_value = None
+        with (
+            patch("app.routers.risk.get_cache", return_value=cache),
+            patch("app.routers.risk.fetch_wilaya_weather", AsyncMock(return_value=weather)),
+            patch("app.routers.risk.fetch_fuel_profiles", AsyncMock(return_value={50: profile})),
+        ):
+            response = await get_risk()
+        body = json.loads(response.body)
+        wilaya = body["wilayas"][0]
+        self.assertGreater(wilaya["fwi"], wilaya["potential"]["value"])
+        self.assertEqual(wilaya["potential"]["class"], "very-low")
+        self.assertEqual(len(wilaya["forecast"]), 3)
+        self.assertIn("potential", wilaya["forecast"][0])
+        cache.set.assert_awaited_once()
 
 
 class FuelTests(unittest.TestCase):

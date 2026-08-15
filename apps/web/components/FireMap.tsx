@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { EventCollection, FireCollection, RiskData, SelectedFire } from "@/lib/api";
-import { riskColor, riskLabel } from "@/lib/risk";
+import { riskColor, riskLabel, riskReading, type RiskMetric } from "@/lib/risk";
 import { styleFor, type MapStyleKey } from "@/lib/mapStyles";
 import { useLocale, useTranslations } from "@/lib/i18n/LocaleProvider";
 import { dirFor, type Locale, type Translator } from "@/lib/i18n/config";
@@ -74,6 +74,7 @@ interface Props {
   focus: { lng: number; lat: number; zoom: number; nonce: number } | null;
   riskData: RiskData | undefined;
   showRisk: boolean;
+  riskMetric: RiskMetric;
   incidents: EventCollection | undefined;
   showIncidents: boolean;
 }
@@ -123,7 +124,7 @@ function incidentHulls(ev: EventCollection | undefined): GeoJSON.FeatureCollecti
 }
 
 const RISK_COLOR_EXPR: maplibregl.ExpressionSpecification = [
-  "match", ["get", "class"],
+  "match", ["get", "displayClass"],
   "very-low", "#16a34a",
   "low", "#84cc16",
   "moderate", "#eab308",
@@ -139,27 +140,37 @@ function wilayaTextField(locale: Locale): maplibregl.ExpressionSpecification {
   return ["get", locale === "ar" ? "name_ar" : "name"];
 }
 
-function riskGeoJSON(risk: RiskData | undefined): GeoJSON.FeatureCollection {
+function riskGeoJSON(risk: RiskData | undefined, metric: RiskMetric): GeoJSON.FeatureCollection {
   if (!risk) return { type: "FeatureCollection", features: [] };
   return {
     type: "FeatureCollection",
-    features: risk.wilayas.map((w) => ({
-      type: "Feature",
-      geometry: { type: "Point", coordinates: [w.lng, w.lat] },
-      properties: { code: w.code, name: w.name, fwi: w.fwi, class: w.class, temp: w.temp, rh: w.rh, wind: w.wind, forecast: JSON.stringify(w.forecast ?? []) },
-    })),
+    features: risk.wilayas
+      .map((w) => ({ w, reading: riskReading(w, metric) }))
+      .filter(({ reading }) => reading.available)
+      .map(({ w, reading }) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [w.lng, w.lat] },
+        properties: {
+          code: w.code, name: w.name, value: reading.value, displayClass: reading.class,
+          fwi: w.fwi, class: w.class, potential: JSON.stringify(w.potential ?? null),
+          fuel: JSON.stringify(w.fuel ?? null), metric, temp: w.temp, rh: w.rh, wind: w.wind,
+          forecast: JSON.stringify(w.forecast ?? []),
+        },
+      })),
   };
 }
 
-export default function FireMap({ data, selected, onSelect, styleKey, isMobile, focus, riskData, showRisk, incidents, showIncidents }: Props) {
+export default function FireMap({ data, selected, onSelect, styleKey, isMobile, focus, riskData, showRisk, riskMetric, incidents, showIncidents }: Props) {
   const t = useTranslations();
   const { locale } = useLocale();
   const isMobileRef = useRef(isMobile);
   isMobileRef.current = isMobile;
   const riskDataRef = useRef(riskData);
   const showRiskRef = useRef(showRisk);
+  const riskMetricRef = useRef(riskMetric);
   riskDataRef.current = riskData;
   showRiskRef.current = showRisk;
+  riskMetricRef.current = riskMetric;
   const incidentsRef = useRef(incidents);
   const showIncidentsRef = useRef(showIncidents);
   incidentsRef.current = incidents;
@@ -233,7 +244,7 @@ export default function FireMap({ data, selected, onSelect, styleKey, isMobile, 
     });
 
     // Fire-risk (FWI) circles per wilaya — under the fires, toggled via visibility.
-    if (!map.getSource(RISK_SRC)) map.addSource(RISK_SRC, { type: "geojson", data: riskGeoJSON(riskDataRef.current) });
+    if (!map.getSource(RISK_SRC)) map.addSource(RISK_SRC, { type: "geojson", data: riskGeoJSON(riskDataRef.current, riskMetricRef.current) });
     map.addLayer({
       id: RISK_LAYER,
       type: "circle",
@@ -242,8 +253,8 @@ export default function FireMap({ data, selected, onSelect, styleKey, isMobile, 
       paint: {
         "circle-radius": [
           "interpolate", ["linear"], ["zoom"],
-          5, ["interpolate", ["linear"], ["get", "fwi"], 0, 7, 60, 17],
-          9, ["interpolate", ["linear"], ["get", "fwi"], 0, 12, 60, 34],
+          5, ["interpolate", ["linear"], ["get", "value"], 0, 7, 60, 17],
+          9, ["interpolate", ["linear"], ["get", "value"], 0, 12, 60, 34],
         ],
         "circle-color": RISK_COLOR_EXPR,
         "circle-opacity": 0.5,
@@ -407,17 +418,23 @@ export default function FireMap({ data, selected, onSelect, styleKey, isMobile, 
     map.on("click", RISK_LAYER, (e) => {
       const f = e.features?.[0];
       if (!f) return;
-      const p = f.properties as { code: number; name: string; fwi: number; class: string; temp: number; rh: number; wind: number; forecast?: string };
+      const p = f.properties as { code: number; name: string; value: number; displayClass: string; fwi: number; class: string; metric: RiskMetric; potential?: string; fuel?: string; temp: number; rh: number; wind: number; forecast?: string };
       const [lng, lat] = (f.geometry as GeoJSON.Point).coordinates as [number, number];
       const t = tRef.current;
       const loc = localeRef.current;
       const dir = dirFor(loc);
       const name = wilayaName(p.code, loc) || p.name;
-      let forecast: { fwi: number; class: string }[] = [];
+      let forecast: { fwi: number; class: string; potential?: { available: boolean; value: number | null; class: string | null } }[] = [];
+      let fuel: { fuel_factor: number; fuel_class: string } | null = null;
       try {
         forecast = p.forecast ? JSON.parse(p.forecast) : [];
       } catch {
         forecast = [];
+      }
+      try {
+        fuel = p.fuel ? JSON.parse(p.fuel) : null;
+      } catch {
+        fuel = null;
       }
       const labels = [t("mapPopup.today"), t("mapPopup.tomorrow"), t("mapPopup.in2Days")];
       const outlook = forecast.length
@@ -425,8 +442,12 @@ export default function FireMap({ data, selected, onSelect, styleKey, isMobile, 
              <div style="color:#777;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">${t("mapPopup.outlook")}</div>
              ${forecast
                .map(
-                 (d, i) =>
-                   `<div style="display:flex;justify-content:space-between;gap:12px;padding:2px 0;font-size:12px"><span style="color:#666">${labels[i] ?? ""}</span><span style="font-weight:600;color:${riskColor(d.class)}">${riskLabel(d.class, t)} · ${d.fwi}</span></div>`
+                 (d, i) => {
+                   const reading = p.metric === "potential" && d.potential?.available && d.potential.value != null && d.potential.class
+                     ? { value: d.potential.value, class: d.potential.class }
+                     : { value: d.fwi, class: d.class };
+                   return `<div style="display:flex;justify-content:space-between;gap:12px;padding:2px 0;font-size:12px"><span style="color:#666">${labels[i] ?? ""}</span><span style="font-weight:600;color:${riskColor(reading.class)}">${riskLabel(reading.class, t)} · ${reading.value}</span></div>`;
+                 }
                )
                .join("")}
            </div>`
@@ -434,11 +455,12 @@ export default function FireMap({ data, selected, onSelect, styleKey, isMobile, 
       const html = `
         <div dir="${dir}" style="font:13px system-ui,sans-serif;min-width:186px;color:#111;text-align:start">
           <div style="font-weight:700;font-size:14px">${name}</div>
-          <div style="color:#777;font-size:11px;margin-bottom:8px">${t("mapPopup.fireWeatherRiskFwi")}</div>
+          <div style="color:#777;font-size:11px;margin-bottom:8px">${t(p.metric === "potential" ? "mapPopup.wildfirePotential" : "mapPopup.fireWeatherRiskFwi")}</div>
           <div style="display:flex;align-items:baseline;gap:7px">
-            <span style="font-size:26px;font-weight:800">${p.fwi}</span>
-            <span style="font-weight:700;color:${riskColor(p.class)}">${riskLabel(p.class, t)}</span>
+            <span style="font-size:26px;font-weight:800">${p.value}</span>
+            <span style="font-weight:700;color:${riskColor(p.displayClass)}">${riskLabel(p.displayClass, t)}</span>
           </div>
+          ${p.metric === "potential" ? `<div style="color:#666;font-size:11px;margin-top:3px">${t("mapPopup.rawFwi")}: ${p.fwi} · ${t("mapPopup.fuelAvailability")}: ${fuel ? Math.round(fuel.fuel_factor * 100) + "%" : "—"}</div>` : ""}
           <div style="color:#666;font-size:12px;margin-top:7px">${p.temp}°C · ${p.rh}% ${t("mapPopup.rh")} · ${p.wind} km/h ${t("mapPopup.wind")}</div>
           ${outlook}
         </div>`;
@@ -529,8 +551,8 @@ export default function FireMap({ data, selected, onSelect, styleKey, isMobile, 
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
     const src = map.getSource(RISK_SRC) as maplibregl.GeoJSONSource | undefined;
-    if (src) src.setData(riskGeoJSON(riskData));
-  }, [riskData]);
+    if (src) src.setData(riskGeoJSON(riskData, riskMetric));
+  }, [riskData, riskMetric]);
 
   // Toggle risk layer visibility.
   useEffect(() => {

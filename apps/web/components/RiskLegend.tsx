@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { RISK_CLASSES } from "@/lib/risk";
+import { RISK_CLASSES, type RiskMetric } from "@/lib/risk";
 import { useTranslations } from "@/lib/i18n/LocaleProvider";
 
 function InfoButton({ horizontal }: { horizontal?: boolean }) {
@@ -31,11 +31,35 @@ function InfoButton({ horizontal }: { horizontal?: boolean }) {
   );
 }
 
-export default function RiskLegend({ horizontal }: { horizontal?: boolean }) {
+interface Props {
+  horizontal?: boolean;
+  metric: RiskMetric;
+  onMetricChange: (metric: RiskMetric) => void;
+}
+
+function MetricToggle({ metric, onChange }: { metric: RiskMetric; onChange: (metric: RiskMetric) => void }) {
+  const t = useTranslations();
+  return (
+    <div style={{ display: "flex", gap: 4, padding: 3, marginBottom: 8, borderRadius: 8, background: "var(--surface-hover)" }}>
+      {(["potential", "fwi"] as const).map((key) => (
+        <button
+          key={key}
+          onClick={() => onChange(key)}
+          style={{ flex: 1, border: 0, borderRadius: 6, padding: "5px 4px", cursor: "pointer", background: metric === key ? "var(--surface-solid)" : "transparent", color: metric === key ? "var(--text)" : "var(--text-muted)", fontSize: 10.5, fontWeight: 650 }}
+        >
+          {t(`riskLegend.${key}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export default function RiskLegend({ horizontal, metric, onMetricChange }: Props) {
   const t = useTranslations();
   if (horizontal) {
     return (
       <div style={{ padding: "2px 2px 4px" }}>
+        <MetricToggle metric={metric} onChange={onMetricChange} />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 10, color: "var(--text-muted)", marginBottom: 4 }}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, textTransform: "uppercase", letterSpacing: "0.05em" }}>
             {t("riskLegend.fireWeatherRisk")} <InfoButton horizontal />
@@ -52,12 +76,13 @@ export default function RiskLegend({ horizontal }: { horizontal?: boolean }) {
   }
   return (
     <div className="glass animate-in" style={{ position: "absolute", insetInlineStart: 16, bottom: 16, zIndex: 20, padding: 16, width: 192 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 10 }}>
         <span style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-secondary)" }}>
           {t("riskLegend.fireWeatherRisk")}
         </span>
         <InfoButton />
       </div>
+      <MetricToggle metric={metric} onChange={onMetricChange} />
       {RISK_CLASSES.slice().reverse().map((c) => (
         <div key={c.key} style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 7 }}>
           <span style={{ width: 12, height: 12, borderRadius: "50%", background: c.color, boxShadow: `0 0 8px ${c.color}88` }} />

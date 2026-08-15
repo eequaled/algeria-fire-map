@@ -1,8 +1,10 @@
 // Fire Weather Index danger classes (EFFIS scale). Green → dark red gradient,
 // deliberately distinct from the yellow→crimson fire-power ramp.
+import type { RiskDay, RiskWilaya } from "./api";
 import type { Translator } from "./i18n/config";
 
 export type RiskKey = "very-low" | "low" | "moderate" | "high" | "very-high" | "extreme";
+export type RiskMetric = "potential" | "fwi";
 
 export interface RiskClass {
   key: RiskKey; // display label comes from t(`riskClass.${key}`)
@@ -28,4 +30,15 @@ export function riskColor(cls: string): string {
 export function riskLabel(cls: string, t: Translator): string {
   const key = byKey.has(cls as RiskKey) ? cls : "moderate";
   return t(`riskClass.${key}`);
+}
+
+export function riskReading(item: RiskWilaya | RiskDay, metric: RiskMetric): { value: number; class: string; available: boolean } {
+  if (metric === "potential") {
+    const potential = item.potential;
+    if (potential?.available && potential.value != null && potential.class) {
+      return { value: potential.value, class: potential.class, available: true };
+    }
+    return { value: 0, class: "very-low", available: false };
+  }
+  return { value: item.fwi, class: item.class, available: true };
 }

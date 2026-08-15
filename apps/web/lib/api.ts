@@ -217,9 +217,23 @@ export async function fetchWilayaStats(code: number): Promise<WilayaStatsData | 
   }
 }
 
+export interface FuelPotential {
+  available: boolean;
+  value: number | null;
+  class: string | null;
+}
+
+export interface FuelProfile {
+  fuel_factor: number;
+  fuel_class: string;
+  samples: number;
+  land_cover: Record<string, number>;
+}
+
 export interface RiskDay {
   fwi: number;
   class: string;
+  potential?: FuelPotential;
 }
 
 export interface RiskWilaya {
@@ -229,6 +243,8 @@ export interface RiskWilaya {
   lng: number;
   fwi: number;
   class: string;
+  potential?: FuelPotential;
+  fuel?: FuelProfile | null;
   temp: number;
   rh: number;
   wind: number;

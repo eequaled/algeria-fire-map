@@ -142,7 +142,8 @@ async def fetch_fuel_profiles() -> dict[int, dict]:
     async with httpx.AsyncClient() as client:
         results = await asyncio.gather(*(_fetch_profile(client, semaphore, wilaya) for wilaya in WILAYAS))
     profiles = {code: profile for code, profile in results if profile is not None}
-    if profiles:
+    # Do not turn a transient partial outage into a month-long data gap.
+    if len(profiles) >= math.ceil(len(WILAYAS) * 0.9):
         await cache.set(FUEL_CACHE_KEY, json.dumps(profiles, ensure_ascii=False), FUEL_TTL)
     return profiles
 

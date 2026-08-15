@@ -2,6 +2,7 @@
 
 import { DURATIONS, type DurationKey } from "@/lib/fire";
 import { MAP_STYLES, type MapStyleKey } from "@/lib/mapStyles";
+import type { RiskMetric } from "@/lib/risk";
 import { useTranslations } from "@/lib/i18n/LocaleProvider";
 import Segmented from "./Segmented";
 import StatBadge from "./StatBadge";
@@ -31,6 +32,8 @@ interface Props {
   onToggleLatest: () => void;
   showRisk: boolean;
   onToggleRisk: () => void;
+  riskMetric: RiskMetric;
+  onRiskMetricChange: (metric: RiskMetric) => void;
   showIncidents: boolean;
   onToggleIncidents: () => void;
 }
@@ -130,7 +133,7 @@ const activeToggle: React.CSSProperties = {
 };
 
 export default function TopBar(props: Props) {
-  const { isMobile, styleKey, onStyleChange, duration, onDurationChange, historyMode, onEnterHistory, onToggleRanking, onToggleLatest, showRisk, onToggleRisk, showIncidents, onToggleIncidents } = props;
+  const { isMobile, styleKey, onStyleChange, duration, onDurationChange, historyMode, onEnterHistory, onToggleRanking, onToggleLatest, showRisk, onToggleRisk, riskMetric, onRiskMetricChange, showIncidents, onToggleIncidents } = props;
   const t = useTranslations();
 
   const styleOpts = MAP_STYLES.map((s) => ({ key: s.key, label: t(`mapStyle.${s.key}`) }));
@@ -157,7 +160,7 @@ export default function TopBar(props: Props) {
 
         {!historyMode && (
           <div className="glass animate-in" style={{ position: "absolute", insetInlineStart: 12, insetInlineEnd: 12, maxWidth: 640, marginInline: "auto", bottom: "calc(12px + env(safe-area-inset-bottom))", zIndex: 20, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-            {showRisk ? <RiskLegend horizontal /> : <InlineLegend t={t} />}
+            {showRisk ? <RiskLegend horizontal metric={riskMetric} onMetricChange={onRiskMetricChange} /> : <InlineLegend t={t} />}
             <Segmented options={durationOpts} value={duration} onChange={onDurationChange} big />
             <Segmented options={styleOpts} value={styleKey} onChange={onStyleChange} big />
             <div style={{ display: "flex", gap: 8 }}>

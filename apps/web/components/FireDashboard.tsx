@@ -7,6 +7,7 @@ import { fetchFires, fetchRisk, fetchEvents, firesKey, riskKey, eventsKey, type 
 import { durationFor, passesFilter, withinAge, type DurationKey } from "@/lib/fire";
 import { rankWilayas, type WilayaCount } from "@/lib/wilayaAssign";
 import type { MapStyleKey } from "@/lib/mapStyles";
+import type { RiskMetric } from "@/lib/risk";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { useTranslations } from "@/lib/i18n/LocaleProvider";
 import TopBar from "./TopBar";
@@ -52,6 +53,7 @@ export default function FireDashboard() {
   const [rankingOpen, setRankingOpen] = useState(false);
   const [latestOpen, setLatestOpen] = useState(false);
   const [showRisk, setShowRisk] = useState(false);
+  const [riskMetric, setRiskMetric] = useState<RiskMetric>("potential");
   const [showIncidents, setShowIncidents] = useState(false);
   const [historyMode, setHistoryMode] = useState(false);
   const [cursor, setCursor] = useState(0);
@@ -73,7 +75,7 @@ export default function FireDashboard() {
       keepPreviousData: true,
     }
   );
-  const { data: riskData } = useSWR<RiskData>(showRisk ? riskKey() : null, fetchRisk, {
+  const { data: riskData, error: riskError, isLoading: riskLoading } = useSWR<RiskData>(showRisk ? riskKey() : null, fetchRisk, {
     refreshInterval: 30 * 60 * 1000,
     revalidateOnFocus: false,
     keepPreviousData: true,
@@ -84,6 +86,13 @@ export default function FireDashboard() {
     revalidateOnFocus: false,
     keepPreviousData: true,
   });
+
+  // Never leave the map blank if the optional land-cover provider is down.
+  useEffect(() => {
+    if (riskMetric === "potential" && riskData && !riskData.wilayas.some((wilaya) => wilaya.potential?.available)) {
+      setRiskMetric("fwi");
+    }
+  }, [riskData, riskMetric]);
 
   // 7-day confirmed fires (for the timeline histogram).
   const historyConfirmed = useMemo(
@@ -202,6 +211,17 @@ export default function FireDashboard() {
     setRankingOpen(false);
   };
 
+  const toggleRisk = () => {
+    setShowRisk((value) => {
+      const next = !value;
+      if (next) {
+        setShowIncidents(false);
+        setSelected(null);
+      }
+      return next;
+    });
+  };
+
   const toggleIncidents = () => {
     setShowIncidents((v) => {
       const next = !v;
@@ -220,6 +240,7 @@ export default function FireDashboard() {
     setRankingOpen(false);
     setSelected(null);
     setShowIncidents(false);
+    setShowRisk(false); // present-day weather must not overlay historical fires
   };
 
   const exitHistory = () => {
@@ -238,7 +259,7 @@ export default function FireDashboard() {
 
   return (
     <main style={{ position: "fixed", inset: 0, background: "var(--bg)" }}>
-      <FireMap data={displayed} selected={selected} onSelect={setSelected} styleKey={styleKey} isMobile={isMobile} focus={focus} riskData={riskData} showRisk={showRisk} incidents={incidentsData} showIncidents={showIncidents} />
+      <FireMap data={displayed} selected={selected} onSelect={setSelected} styleKey={styleKey} isMobile={isMobile} focus={focus} riskData={riskData} showRisk={showRisk} riskMetric={riskMetric} incidents={incidentsData} showIncidents={showIncidents} />
 
       <TopBar
         isMobile={isMobile}
@@ -269,25 +290,32 @@ export default function FireDashboard() {
           setRankingOpen(false);
         }}
         showRisk={showRisk}
-        onToggleRisk={() => setShowRisk((v) => !v)}
+        onToggleRisk={toggleRisk}
+        riskMetric={riskMetric}
+        onRiskMetricChange={setRiskMetric}
         showIncidents={showIncidents}
         onToggleIncidents={toggleIncidents}
       />
 
-      {!isMobile && (showRisk ? <RiskLegend /> : <Legend />)}
+      {!isMobile && (showRisk ? <RiskLegend metric={riskMetric} onMetricChange={setRiskMetric} /> : <Legend />)}
+      {showRisk && !riskData && (
+        <div className="glass animate-in" role="status" style={{ position: "absolute", top: isMobile ? 82 : 16, left: "50%", transform: "translateX(-50%)", zIndex: 21, padding: "9px 13px", fontSize: 12, color: riskError ? "var(--fire-4)" : "var(--text-secondary)" }}>
+          {riskError ? t("riskPanel.loadError") : riskLoading ? t("riskPanel.loading") : t("riskPanel.loadError")}
+        </div>
+      )}
 
       {!isMobile && !historyMode && <LatestFires fires={latest} onSelect={selectFire} isMobile={false} />}
       {isMobile && latestOpen && <LatestFires fires={latest} onSelect={selectFire} isMobile onClose={() => setLatestOpen(false)} />}
 
       {!isMobile && !selected && !historyMode &&
         (showRisk ? (
-          <RiskPanel items={riskData?.wilayas ?? []} onSelect={selectRiskWilaya} isMobile={false} />
+          <RiskPanel items={riskData?.wilayas ?? []} onSelect={selectRiskWilaya} isMobile={false} metric={riskMetric} />
         ) : (
           <WilayaRanking items={ranking} onSelect={selectWilaya} isMobile={false} />
         ))}
       {isMobile && rankingOpen &&
         (showRisk ? (
-          <RiskPanel items={riskData?.wilayas ?? []} onSelect={selectRiskWilaya} isMobile onClose={() => setRankingOpen(false)} />
+          <RiskPanel items={riskData?.wilayas ?? []} onSelect={selectRiskWilaya} isMobile metric={riskMetric} onClose={() => setRankingOpen(false)} />
         ) : (
           <WilayaRanking items={ranking} onSelect={selectWilaya} isMobile onClose={() => setRankingOpen(false)} />
         ))}

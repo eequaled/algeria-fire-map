@@ -1,7 +1,7 @@
 "use client";
 
 import type { RiskWilaya } from "@/lib/api";
-import { riskColor, riskLabel } from "@/lib/risk";
+import { riskColor, riskLabel, riskReading, type RiskMetric } from "@/lib/risk";
 import { useLocale, useTranslations } from "@/lib/i18n/LocaleProvider";
 import { wilayaName } from "@/lib/i18n/wilayaNames";
 import { CloseIcon } from "./Icons";
@@ -10,13 +10,17 @@ interface Props {
   items: RiskWilaya[];
   onSelect: (w: RiskWilaya) => void;
   isMobile: boolean;
+  metric: RiskMetric;
   onClose?: () => void;
 }
 
-export default function RiskPanel({ items, onSelect, isMobile, onClose }: Props) {
+export default function RiskPanel({ items, onSelect, isMobile, metric, onClose }: Props) {
   const t = useTranslations();
   const { locale } = useLocale();
   if (!items.length) return null;
+  const ranked = [...items]
+    .filter((item) => riskReading(item, metric).available)
+    .sort((a, b) => riskReading(b, metric).value - riskReading(a, metric).value);
 
   const shell: React.CSSProperties = isMobile
     ? { position: "absolute", insetInlineStart: 12, insetInlineEnd: 12, maxWidth: 520, marginInline: "auto", top: "calc(env(safe-area-inset-top) + 82px)", zIndex: 21, padding: 16 }
@@ -26,7 +30,7 @@ export default function RiskPanel({ items, onSelect, isMobile, onClose }: Props)
     <div className={`glass ${isMobile ? "sheet-in" : "animate-in"}`} style={shell}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
         <span style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-secondary)", fontWeight: 700 }}>
-          {t("riskPanel.highestFireRisk")}
+          {t(metric === "potential" ? "riskPanel.highestPotential" : "riskPanel.highestFireWeather")}
         </span>
         {onClose && (
           <button onClick={onClose} aria-label={t("common.close")} style={{ width: 26, height: 26, borderRadius: 999, border: "1px solid var(--border)", background: "var(--surface-hover)", color: "var(--text-secondary)", cursor: "pointer", display: "grid", placeItems: "center" }}>
@@ -34,22 +38,25 @@ export default function RiskPanel({ items, onSelect, isMobile, onClose }: Props)
           </button>
         )}
       </div>
-      {items.slice(0, 6).map((w) => (
-        <button
-          key={w.code}
-          onClick={() => onSelect(w)}
-          style={{ display: "flex", width: "100%", alignItems: "center", justifyContent: "space-between", gap: 10, background: "none", border: "none", cursor: "pointer", padding: "7px 0" }}
-        >
-          <span style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
-            <span style={{ width: 9, height: 9, borderRadius: "50%", background: riskColor(w.class), flexShrink: 0 }} />
-            <span style={{ fontSize: 13, color: "var(--text)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{wilayaName(w.code, locale) || w.name}</span>
-          </span>
-          <span style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-            <span style={{ fontSize: 11, color: riskColor(w.class) }}>{riskLabel(w.class, t)}</span>
-            <span style={{ fontSize: 12.5, color: "var(--text-secondary)", fontVariantNumeric: "tabular-nums" }}>{w.fwi}</span>
-          </span>
-        </button>
-      ))}
+      {ranked.slice(0, 6).map((w) => {
+        const reading = riskReading(w, metric);
+        return (
+          <button
+            key={w.code}
+            onClick={() => onSelect(w)}
+            style={{ display: "flex", width: "100%", alignItems: "center", justifyContent: "space-between", gap: 10, background: "none", border: "none", cursor: "pointer", padding: "7px 0" }}
+          >
+            <span style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
+              <span style={{ width: 9, height: 9, borderRadius: "50%", background: riskColor(reading.class), flexShrink: 0 }} />
+              <span style={{ fontSize: 13, color: "var(--text)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{wilayaName(w.code, locale) || w.name}</span>
+            </span>
+            <span style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              <span style={{ fontSize: 11, color: riskColor(reading.class) }}>{riskLabel(reading.class, t)}</span>
+              <span style={{ fontSize: 12.5, color: "var(--text-secondary)", fontVariantNumeric: "tabular-nums" }}>{reading.value}</span>
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

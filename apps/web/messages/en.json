@@ -52,10 +52,16 @@
     "lowToExtreme": "Low to Extreme",
     "whatIsFwiAria": "What is the Fire Weather Index?",
     "whatIsFwiTitle": "What is fire risk (FWI)?",
-    "tapWilaya": "Tap a wilaya for details."
+    "tapWilaya": "Tap a wilaya for details.",
+    "potential": "Fuel-aware",
+    "fwi": "Weather only"
   },
   "riskPanel": {
-    "highestFireRisk": "Highest fire-risk"
+    "highestFireRisk": "Highest fire-risk",
+    "highestPotential": "Highest wildfire potential",
+    "highestFireWeather": "Highest fire weather",
+    "loading": "Loading fire conditions…",
+    "loadError": "Fire conditions are unavailable."
   },
   "wilayaRanking": {
     "mostAffected": "Most affected wilayas"
@@ -146,7 +152,7 @@
   "explainers": {
     "detection": "Fires are detected from space by NASA FIRMS. Polar-orbiting satellites — VIIRS on NOAA-20/21 & Suomi-NPP, and MODIS on Terra/Aqua — scan Algeria several times a day, flag thermal hotspots and measure each fire's radiative power (heat output in MW). Data arrives near-real-time, about 3 h after the satellite passes.",
     "confirmed": "We then show only Confirmed fires: detections flagged high-confidence with a fire radiative power of 15 MW or more. This filters out low-confidence noise and small agricultural burns, leaving what is almost certainly a real, active wildfire.",
-    "fwi": "The Fire Weather Index (FWI) rates how easily a wildfire could start and spread today — from the weather alone: heat, dryness, wind, and how long since it last rained. Higher means more dangerous conditions. It's the standard used by fire services and the EU (EFFIS). Note: it shows the risk, not that a fire is already burning."
+    "fwi": "Switch between weather-only FWI and fuel-aware potential. FWI describes how strongly a fire could behave if burnable fuel existed. Fuel-aware potential reduces that signal where satellite land cover shows little vegetation. Neither layer means a fire is burning or predicts ignition."
   },
   "mapPopup": {
     "today": "Today",
@@ -155,7 +161,10 @@
     "outlook": "3-day outlook",
     "fireWeatherRiskFwi": "Fire-weather risk (FWI)",
     "rh": "RH",
-    "wind": "wind"
+    "wind": "wind",
+    "wildfirePotential": "Fuel-aware wildfire potential",
+    "rawFwi": "Weather-only FWI",
+    "fuelAvailability": "Fuel availability"
   },
   "stats": {
     "title": "Algeria Wildfire Statistics",
