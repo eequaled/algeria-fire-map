@@ -24,7 +24,7 @@ const risk = {
   ],
 };
 
-async function prepare(page: import("@playwright/test").Page, riskPayload = risk) {
+async function prepare(page: import("@playwright/test").Page, riskPayload: object = risk) {
   await page.route("**/fires?**", (route) => route.fulfill({ json: fires }));
   await page.route("**/events?**", (route) => route.fulfill({ json: { type: "FeatureCollection", features: [], properties: { count: 0, enabled: true } } }));
   await page.route("**/risk", (route) => route.fulfill({ json: riskPayload }));
