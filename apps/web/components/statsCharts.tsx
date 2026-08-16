@@ -171,7 +171,6 @@ export function Yearly({ series, avgLabel, selectedYear, onPick }: { series: { y
 // envelope (EFFIS-style). X = day-of-year (Jun–Oct), Y = cumulative detections.
 export function SignatureCurve({ curve, labels }: { curve: SeasonalCurve; labels: { thisYear: string; median: string; band: string } }) {
   const { locale } = useLocale();
-  const nf = useNum();
   const doys = curve.doys;
   if (!doys.length) return null;
   const n = doys.length;

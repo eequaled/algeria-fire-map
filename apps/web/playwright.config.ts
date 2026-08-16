@@ -5,6 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 // NOTE: after changing .env.local, restart your dev server so the run picks up
 // the new values (Next only reads env at boot).
 const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+const CHROMIUM_EXECUTABLE = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -15,6 +16,9 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     trace: "on-first-retry",
+    launchOptions: CHROMIUM_EXECUTABLE
+      ? { executablePath: CHROMIUM_EXECUTABLE, args: ["--no-sandbox"] }
+      : undefined,
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } } },

@@ -24,14 +24,27 @@ const risk = {
   ],
 };
 
-test("fuel-aware and weather-only rankings stay independent", async ({ page }, testInfo) => {
+async function prepare(page: import("@playwright/test").Page, riskPayload = risk) {
   await page.route("**/fires?**", (route) => route.fulfill({ json: fires }));
-  await page.route("**/risk", (route) => route.fulfill({ json: risk }));
-
+  await page.route("**/events?**", (route) => route.fulfill({ json: { type: "FeatureCollection", features: [], properties: { count: 0, enabled: true } } }));
+  await page.route("**/risk", (route) => route.fulfill({ json: riskPayload }));
   await page.goto("/");
-  await page.getByRole("button", { name: /fire risk/i }).click();
+  // useIsMobile settles after hydration and swaps the desktop/mobile controls.
+  await page.waitForTimeout(750);
+}
 
-  if (testInfo.project.name === "mobile") {
+function riskButton(page: import("@playwright/test").Page, mobile: boolean) {
+  return mobile
+    ? page.getByRole("button", { name: "Risk", exact: true })
+    : page.getByRole("button", { name: /fire risk/i });
+}
+
+test("fuel-aware and weather-only rankings stay independent", async ({ page }, testInfo) => {
+  const mobile = testInfo.project.name === "mobile";
+  await prepare(page);
+  await riskButton(page, mobile).click();
+
+  if (mobile) {
     await page.getByRole("button", { name: /top risk/i }).click();
   }
 
@@ -45,4 +58,35 @@ test("fuel-aware and weather-only rankings stay independent", async ({ page }, t
   const weatherPanel = page.getByText("Highest fire weather").locator("..").locator("..");
   await expect(weatherPanel.getByText("Bordj Badji Mokhtar")).toBeVisible();
   await expect(weatherPanel.getByText("60", { exact: true })).toBeVisible();
+});
+
+test("missing fuel data falls back to weather without a blank map", async ({ page }, testInfo) => {
+  const noFuel = {
+    ...risk,
+    wilayas: risk.wilayas.map((wilaya) => ({ ...wilaya, potential: { available: false, value: null, class: null }, fuel: null })),
+  };
+  const mobile = testInfo.project.name === "mobile";
+  await prepare(page, noFuel);
+  await riskButton(page, mobile).click();
+  if (mobile) await page.getByRole("button", { name: /top risk/i }).click();
+
+  await expect(page.getByText("Highest fire weather")).toBeVisible();
+  await expect(page.getByText("Bordj Badji Mokhtar")).toBeVisible();
+});
+
+test("incidents and replay turn off present-day risk", async ({ page }, testInfo) => {
+  const mobile = testInfo.project.name === "mobile";
+  await prepare(page);
+  await riskButton(page, mobile).click();
+  await expect(page.getByRole("button", { name: "Fuel-aware" }).first()).toBeVisible();
+
+  await page.getByRole("button", { name: /incidents/i }).click();
+  await expect(page.getByRole("button", { name: "Fuel-aware" })).toHaveCount(0);
+
+  await riskButton(page, mobile).click();
+  const replay = mobile
+    ? page.getByRole("button", { name: "Replay", exact: true })
+    : page.getByRole("button", { name: /replay last 5 days/i });
+  await replay.click();
+  await expect(page.getByRole("button", { name: "Fuel-aware" })).toHaveCount(0);
 });

@@ -6,7 +6,7 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import polys from "@/lib/wilaya-polygons.json";
 import { wilayaName } from "@/lib/i18n/wilayaNames";
-import { useLocale, useTranslations } from "@/lib/i18n/LocaleProvider";
+import { useLocale } from "@/lib/i18n/LocaleProvider";
 
 const STYLE = "https://tiles.openfreemap.org/styles/dark";
 
@@ -41,9 +41,13 @@ export default function NationalChoropleth({ totals, unit }: { totals: { code: n
   const readyRef = useRef(false);
   const router = useRouter();
   const { locale } = useLocale();
-  const t = useTranslations();
-  const localeRef = useRef(locale); localeRef.current = locale;
-  const unitRef = useRef(unit); unitRef.current = unit;
+  const localeRef = useRef(locale);
+  const unitRef = useRef(unit);
+
+  useEffect(() => {
+    localeRef.current = locale;
+    unitRef.current = unit;
+  }, [locale, unit]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;

@@ -164,23 +164,15 @@ export default function FireMap({ data, selected, onSelect, styleKey, isMobile, 
   const t = useTranslations();
   const { locale } = useLocale();
   const isMobileRef = useRef(isMobile);
-  isMobileRef.current = isMobile;
   const riskDataRef = useRef(riskData);
   const showRiskRef = useRef(showRisk);
   const riskMetricRef = useRef(riskMetric);
-  riskDataRef.current = riskData;
-  showRiskRef.current = showRisk;
-  riskMetricRef.current = riskMetric;
   const incidentsRef = useRef(incidents);
   const showIncidentsRef = useRef(showIncidents);
-  incidentsRef.current = incidents;
-  showIncidentsRef.current = showIncidents;
   // The map click handler is bound once; read the latest translator/locale
   // through refs so popups always render in the current language.
   const tRef = useRef<Translator>(t);
   const localeRef = useRef<Locale>(locale);
-  tRef.current = t;
-  localeRef.current = locale;
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const readyRef = useRef(false);
@@ -188,9 +180,20 @@ export default function FireMap({ data, selected, onSelect, styleKey, isMobile, 
   const dataRef = useRef<FireCollection | undefined>(data);
   const onSelectRef = useRef(onSelect);
   const styleKeyRef = useRef(styleKey);
-  onSelectRef.current = onSelect;
-  styleKeyRef.current = styleKey;
-  dataRef.current = data;
+
+  useEffect(() => {
+    isMobileRef.current = isMobile;
+    riskDataRef.current = riskData;
+    showRiskRef.current = showRisk;
+    riskMetricRef.current = riskMetric;
+    incidentsRef.current = incidents;
+    showIncidentsRef.current = showIncidents;
+    tRef.current = t;
+    localeRef.current = locale;
+    onSelectRef.current = onSelect;
+    styleKeyRef.current = styleKey;
+    dataRef.current = data;
+  }, [data, incidents, isMobile, locale, onSelect, riskData, riskMetric, showIncidents, showRisk, styleKey, t]);
 
   // (Re)build all overlay sources & layers on top of whatever basemap is loaded.
   function setupLayers(map: maplibregl.Map) {
@@ -521,7 +524,6 @@ export default function FireMap({ data, selected, onSelect, styleKey, isMobile, 
       mapRef.current = null;
       readyRef.current = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Switch basemap style (skips the very first render — map already has it).

@@ -58,6 +58,7 @@ export default function FireDashboard() {
   const [historyMode, setHistoryMode] = useState(false);
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [fallbackNow] = useState(() => Date.now());
   const needInit = useRef(false);
 
   const dur = durationFor(duration);
@@ -67,7 +68,7 @@ export default function FireDashboard() {
     revalidateOnFocus: false,
     keepPreviousData: true,
   });
-  const { data: historyData, isLoading: historyLoading, error: historyError } = useSWR<FireCollection>(
+  const { data: historyData, error: historyError } = useSWR<FireCollection>(
     historyMode ? firesKey(HISTORY_DAYS) : null,
     fetchFires,
     {
@@ -88,11 +89,8 @@ export default function FireDashboard() {
   });
 
   // Never leave the map blank if the optional land-cover provider is down.
-  useEffect(() => {
-    if (riskMetric === "potential" && riskData && !riskData.wilayas.some((wilaya) => wilaya.potential?.available)) {
-      setRiskMetric("fwi");
-    }
-  }, [riskData, riskMetric]);
+  const hasFuelPotential = riskData?.wilayas.some((wilaya) => wilaya.potential?.available) ?? true;
+  const effectiveRiskMetric: RiskMetric = riskMetric === "potential" && !hasFuelPotential ? "fwi" : riskMetric;
 
   // 7-day confirmed fires (for the timeline histogram).
   const historyConfirmed = useMemo(
@@ -112,9 +110,9 @@ export default function FireDashboard() {
       if (t < lo) lo = t;
       if (t > hi) hi = t;
     }
-    if (!isFinite(lo)) return { minTime: Date.now() - HISTORY_SPAN, maxTime: Date.now() };
+    if (!isFinite(lo)) return { minTime: fallbackNow - HISTORY_SPAN, maxTime: fallbackNow };
     return { minTime: lo, maxTime: hi };
-  }, [historyConfirmed]);
+  }, [historyConfirmed, fallbackNow]);
 
   // Initialise the cursor to the latest detection once history data arrives.
   useEffect(() => {
@@ -259,7 +257,7 @@ export default function FireDashboard() {
 
   return (
     <main style={{ position: "fixed", inset: 0, background: "var(--bg)" }}>
-      <FireMap data={displayed} selected={selected} onSelect={setSelected} styleKey={styleKey} isMobile={isMobile} focus={focus} riskData={riskData} showRisk={showRisk} riskMetric={riskMetric} incidents={incidentsData} showIncidents={showIncidents} />
+      <FireMap data={displayed} selected={selected} onSelect={setSelected} styleKey={styleKey} isMobile={isMobile} focus={focus} riskData={riskData} showRisk={showRisk} riskMetric={effectiveRiskMetric} incidents={incidentsData} showIncidents={showIncidents} />
 
       <TopBar
         isMobile={isMobile}
@@ -291,13 +289,13 @@ export default function FireDashboard() {
         }}
         showRisk={showRisk}
         onToggleRisk={toggleRisk}
-        riskMetric={riskMetric}
+        riskMetric={effectiveRiskMetric}
         onRiskMetricChange={setRiskMetric}
         showIncidents={showIncidents}
         onToggleIncidents={toggleIncidents}
       />
 
-      {!isMobile && (showRisk ? <RiskLegend metric={riskMetric} onMetricChange={setRiskMetric} /> : <Legend />)}
+      {!isMobile && (showRisk ? <RiskLegend metric={effectiveRiskMetric} onMetricChange={setRiskMetric} /> : <Legend />)}
       {showRisk && !riskData && (
         <div className="glass animate-in" role="status" style={{ position: "absolute", top: isMobile ? 82 : 16, left: "50%", transform: "translateX(-50%)", zIndex: 21, padding: "9px 13px", fontSize: 12, color: riskError ? "var(--fire-4)" : "var(--text-secondary)" }}>
           {riskError ? t("riskPanel.loadError") : riskLoading ? t("riskPanel.loading") : t("riskPanel.loadError")}
@@ -309,13 +307,13 @@ export default function FireDashboard() {
 
       {!isMobile && !selected && !historyMode &&
         (showRisk ? (
-          <RiskPanel items={riskData?.wilayas ?? []} onSelect={selectRiskWilaya} isMobile={false} metric={riskMetric} />
+          <RiskPanel items={riskData?.wilayas ?? []} onSelect={selectRiskWilaya} isMobile={false} metric={effectiveRiskMetric} />
         ) : (
           <WilayaRanking items={ranking} onSelect={selectWilaya} isMobile={false} />
         ))}
       {isMobile && rankingOpen &&
         (showRisk ? (
-          <RiskPanel items={riskData?.wilayas ?? []} onSelect={selectRiskWilaya} isMobile metric={riskMetric} onClose={() => setRankingOpen(false)} />
+          <RiskPanel items={riskData?.wilayas ?? []} onSelect={selectRiskWilaya} isMobile metric={effectiveRiskMetric} onClose={() => setRankingOpen(false)} />
         ) : (
           <WilayaRanking items={ranking} onSelect={selectWilaya} isMobile onClose={() => setRankingOpen(false)} />
         ))}
